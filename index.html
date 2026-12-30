@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mes destinations · Carnet de voyage</title>
+<meta name="theme-color" content="#0f172a">
+<meta name="description" content="Carnet de voyage personnel : carte du monde, liste d'envies, lieux visités, notes, photos et itinéraires — 100 % local.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div id="map"></div>
+
+<aside id="panel">
+  <header class="p-head">
+    <div class="p-top">
+      <div class="eyebrow">Carnet de voyage</div>
+      <div class="seg seg-sm" id="styleSeg">
+        <button data-style="light" class="on" title="Thème clair">Clair</button>
+        <button data-style="dark" title="Thème nuit">Nuit</button>
+      </div>
+    </div>
+    <h1>Mes destinations</h1>
+    <div class="sub" id="count"></div>
+
+    <div class="p-progress" id="progress">
+      <div class="bar" aria-hidden="true">
+        <span class="seg-visited" id="barVisited"></span><span class="seg-planned" id="barPlanned"></span><span class="seg-dream" id="barDream"></span>
+      </div>
+      <div class="p-legend">
+        <button type="button" class="lg" data-status="visited" title="Filtrer : lieux visités"><i class="d visited"></i><b id="nVisited">0</b> visités</button>
+        <button type="button" class="lg" data-status="planned" title="Filtrer : lieux prévus"><i class="d planned"></i><b id="nPlanned">0</b> prévus</button>
+        <button type="button" class="lg" data-status="dream" title="Filtrer : lieux rêvés"><i class="d dream"></i><b id="nDream">0</b> rêves</button>
+        <span class="lg lg-static" id="nCountries"></span>
+      </div>
+    </div>
+
+    <nav class="tabs" id="tabs" aria-label="Sections du carnet">
+      <button type="button" data-tab="places" class="on">Lieux</button>
+      <button type="button" data-tab="trips">Voyages <span class="tab-n" id="nTrips">0</span></button>
+      <button type="button" data-tab="stats">Progrès</button>
+    </nav>
+  </header>
+
+  <!-- Onglet Lieux -->
+  <div class="tab-view" id="view-places">
+    <div class="p-search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Rechercher un lieu, un pays, une note…" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="p-list" id="list"></div>
+  </div>
+
+  <!-- Onglet Voyages -->
+  <div class="tab-view" id="view-trips" hidden>
+    <div class="p-list" id="tripsList"></div>
+  </div>
+
+  <!-- Onglet Progrès -->
+  <div class="tab-view" id="view-stats" hidden>
+    <div class="p-list" id="statsList"></div>
+  </div>
+
+  <footer class="p-foot">
+    <button id="reset" class="btn" title="Recentrer la carte sur les lieux affichés">Recentrer</button>
+    <button id="addPlace" class="btn btn-primary" title="Ajouter un lieu au carnet">+ Lieu</button>
+    <button id="dataBtn" class="btn btn-icon" title="Exporter / importer / effacer" aria-haspopup="true" aria-expanded="false">⋯</button>
+  </footer>
+
+  <div class="data-menu" id="dataMenu" hidden role="menu">
+    <button type="button" role="menuitem" data-act="export">Exporter le carnet (.json)</button>
+    <button type="button" role="menuitem" data-act="import">Importer un fichier…</button>
+    <button type="button" role="menuitem" data-act="wipe" class="danger">Effacer toutes mes données</button>
+  </div>
+</aside>
+
+<!-- Modale : ajouter un lieu -->
+<div class="overlay" id="placeModal" hidden>
+  <form class="modal" id="placeForm" novalidate>
+    <h2>Ajouter un lieu</h2>
+    <label>Nom du lieu <span class="req">*</span>
+      <input name="name" maxlength="60" required placeholder="Ex. : Mont-Saint-Michel">
+    </label>
+    <label>Pays / détail <span class="req">*</span>
+      <input name="sub" maxlength="60" required placeholder="Ex. : France · Normandie">
+    </label>
+    <label>Région
+      <select name="region" id="placeRegion"></select>
+    </label>
+    <div class="row">
+      <label>Latitude <span class="req">*</span>
+        <input name="lat" type="number" step="any" min="-90" max="90" required placeholder="48.636">
+      </label>
+      <label>Longitude <span class="req">*</span>
+        <input name="lng" type="number" step="any" min="-180" max="180" required placeholder="-1.511">
+      </label>
+    </div>
+    <p class="hint">Astuce : sur OpenStreetMap, clic droit sur un lieu → « Afficher l'adresse » pour lire latitude et longitude.</p>
+    <p class="form-err" id="placeError" hidden></p>
+    <div class="m-actions">
+      <span class="spacer"></span>
+      <button type="button" class="btn" data-close>Annuler</button>
+      <button type="submit" class="btn btn-primary">Ajouter</button>
+    </div>
+  </form>
+</div>
+
+<!-- Modale : voyage / itinéraire -->
+<div class="overlay" id="tripModal" hidden>
+  <form class="modal" id="tripForm" novalidate>
+    <h2 id="tripModalTitle">Nouveau voyage</h2>
+    <label>Nom du voyage <span class="req">*</span>
+      <input name="name" maxlength="80" required placeholder="Ex. : Japon 2027">
+    </label>
+    <div class="row">
+      <label>Début<input name="start" type="date"></label>
+      <label>Fin<input name="end" type="date"></label>
+    </div>
+    <label>Note
+      <input name="note" maxlength="4000" placeholder="Budget, saison, idées…">
+    </label>
+    <div class="steps-head"><span>Étapes</span><span class="steps-count" id="tripStepsCount"></span></div>
+    <ol class="steps" id="tripSteps"></ol>
+    <div class="step-add">
+      <select id="tripAddSel" aria-label="Lieu à ajouter"></select>
+      <button type="button" class="btn" id="tripAddBtn">Ajouter</button>
+    </div>
+    <p class="hint">Les étapes sont reliées sur la carte dans l'ordre ci-dessus (▲ ▼ pour réordonner). La distance est calculée à vol d'oiseau.</p>
+    <p class="form-err" id="tripError" hidden></p>
+    <div class="m-actions">
+      <button type="button" class="btn danger" id="tripDeleteBtn" hidden>Supprimer</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn" data-close>Annuler</button>
+      <button type="submit" class="btn btn-primary">Enregistrer</button>
+    </div>
+  </form>
+</div>
+
+<input type="file" id="importFile" accept="application/json,.json" hidden>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/world-base.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
